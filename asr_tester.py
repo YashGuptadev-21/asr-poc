@@ -21,8 +21,8 @@ class ModelConfig:
     """Configuration for an ASR model"""
     name: str
     model_id: str
-    model_type: str  # 'whisper', 'wav2vec2', 'other'
-    size_category: str  # 'tiny', 'small', 'medium', 'large', 'xlarge'
+    model_type: str  # 'whisper', 'wav2vec2', 'ultravox', 'other'
+    size_category: str  # 'tiny', 'small', 'medium', 'large', 'xlarge', 'unknown'
     return_timestamps: bool = True
     language: Optional[str] = None  # None for auto-detect, 'en' for English, etc.
 
@@ -47,7 +47,7 @@ class ASRTester:
         self.results_dir = Path(results_dir)
         self.results_dir.mkdir(exist_ok=True)
         
-        # Define model configurations
+        # Define model configurations (kept for convenience but not required)
         self.model_configs = {
             # Tiny models (fastest, least accurate)
             "whisper-tiny": ModelConfig(
@@ -120,6 +120,37 @@ class ASRTester:
             if config.size_category in size_categories
         ]
     
+    def build_config_from_model_id(self, model_id: str) -> ModelConfig:
+        """Infer a ModelConfig from a free-form model_id string."""
+        lower_id = model_id.lower()
+        if "whisper" in lower_id:
+            model_type = "whisper"
+            size_category = "unknown"
+            name = f"Whisper ({model_id})"
+            return_timestamps = True
+        elif "wav2vec" in lower_id:
+            model_type = "wav2vec2"
+            size_category = "unknown"
+            name = f"Wav2Vec2 ({model_id})"
+            return_timestamps = False
+        elif "ultravox" in lower_id or "fixie-ai/ultravox" in lower_id:
+            model_type = "ultravox"
+            size_category = "unknown"
+            name = f"Ultravox ({model_id})"
+            return_timestamps = False
+        else:
+            model_type = "other"
+            size_category = "unknown"
+            name = f"Model ({model_id})"
+            return_timestamps = False
+        return ModelConfig(
+            name=name,
+            model_id=model_id,
+            model_type=model_type,
+            size_category=size_category,
+            return_timestamps=return_timestamps
+        )
+    
     def test_single_model(self, config: ModelConfig, audio_path: str, 
                          ground_truth: Optional[str] = None) -> TestResult:
         """Test a single model on the given audio file"""
@@ -156,7 +187,7 @@ class ASRTester:
                 import librosa
                 audio, sr = librosa.load(audio_path, sr=16000)
                 result = asr({'audio': audio, 'prompt': '<|audio|>', 'sampling_rate': sr}, max_new_tokens=1000)
-            else:
+            elif config.model_type == "whisper":
                 # Whisper models
                 kwargs = {}
                 if config.return_timestamps:
@@ -164,6 +195,9 @@ class ASRTester:
                 if config.language:
                     kwargs["language"] = config.language
                 result = asr(audio_path, **kwargs)
+            else:
+                # Generic models
+                result = asr(audio_path)
             
             processing_time = time.time() - start_time
             transcription = result["text"]
@@ -197,15 +231,15 @@ class ASRTester:
     
     def test_models(self, model_keys: List[str], audio_path: str, 
                    ground_truth: Optional[str] = None) -> List[TestResult]:
-        """Test multiple models"""
+        """Test multiple models. Accepts either known config keys or raw model IDs."""
         results = []
         
         for model_key in model_keys:
-            if model_key not in self.model_configs:
-                print(f"Warning: Unknown model '{model_key}', skipping...")
-                continue
-                
-            config = self.model_configs[model_key]
+            if model_key in self.model_configs:
+                config = self.model_configs[model_key]
+            else:
+                # Treat the string as a raw model id
+                config = self.build_config_from_model_id(model_key)
             result = self.test_single_model(config, audio_path, ground_truth)
             results.append(result)
             
@@ -296,10 +330,10 @@ def main():
     parser = argparse.ArgumentParser(description="ASR Model Testing Framework")
     parser.add_argument("audio_path", help="Path to audio file")
     parser.add_argument("--ground-truth", help="Ground truth transcription")
-    parser.add_argument("--models", nargs="+", help="Specific models to test")
+    parser.add_argument("--models", nargs="+", help="Specific models to test (model IDs or known keys)")
     parser.add_argument("--size", choices=["tiny", "small", "medium", "large"], 
-                       default="small", help="Model size category")
-    parser.add_argument("--all", action="store_true", help="Test all available models")
+                       default="small", help="[Deprecated] Model size category (use --models instead)")
+    parser.add_argument("--all", action="store_true", help="[Deprecated] Test all available models")
     parser.add_argument("--no-gpu", action="store_true", help="Disable GPU usage")
     
     args = parser.parse_args()
@@ -312,14 +346,18 @@ def main():
     tester = ASRTester()
     
     # Determine which models to test
-    if args.all:
-        model_keys = list(tester.model_configs.keys())
-    elif args.models:
+    if args.models:
         model_keys = args.models
     else:
-        # Test models by size category
-        size_models = tester.get_models_by_size([args.size])
-        model_keys = [k for k, v in tester.model_configs.items() if v in size_models]
+        # Interactive prompt for model IDs
+        print("No --models provided. Enter model IDs (space or comma separated). Examples:")
+        print("  openai/whisper-small facebook/wav2vec2-base-960h")
+        print("  fixie-ai/ultravox-v0_2")
+        user_input = input("Models: ").strip()
+        if "," in user_input:
+            model_keys = [m.strip() for m in user_input.split(",") if m.strip()]
+        else:
+            model_keys = [m.strip() for m in user_input.split() if m.strip()]
     
     print(f"🎯 Testing {len(model_keys)} models on: {args.audio_path}")
     if args.ground_truth:

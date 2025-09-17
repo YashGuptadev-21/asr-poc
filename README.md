@@ -4,10 +4,10 @@ A comprehensive framework for testing and comparing Automatic Speech Recognition
 
 ## Features
 
-- 🚀 **Multiple Model Support**: Test various Whisper, Wav2Vec2, and Ultravox.ai models
+- 🚀 **Multiple Model Support**: Test any Hugging Face ASR model by ID (Whisper, Wav2Vec2, Ultravox, etc.)
 - 📊 **Comprehensive Metrics**: WER, CER, WIL accuracy measurements
 - ⚡ **Scalable Design**: Start with tiny models, scale to large ones
-- 🎯 **Easy Configuration**: Pre-configured test suites for different scenarios
+- 🎯 **Easy Configuration**: Free-form model selection via CLI or UI
 - 📈 **Results Export**: Save results in JSON and CSV formats
 - 🌐 **Web Interface**: Streamlit app for interactive testing
 
@@ -19,92 +19,62 @@ A comprehensive framework for testing and comparing Automatic Speech Recognition
 pip install -r requirements.txt
 ```
 
-### 2. Test with Command Line
+### 2. Test with Command Line (free-form models)
 
 ```bash
-# Quick test with tiny models
-python asr_tester.py temp.wav --size tiny --ground-truth "Your ground truth text here"
+# Provide models explicitly
+python asr_tester.py /path/to/audio.wav --models openai/whisper-small facebook/wav2vec2-base-960h
 
-# Test specific models
-python asr_tester.py temp.wav --models whisper-tiny whisper-small --ground-truth "Your text"
+# Or get an interactive prompt if you omit --models
+python asr_tester.py /path/to/audio.wav
+# Then enter: openai/whisper-small, facebook/wav2vec2-base-960h
 
-# Test all available models (use with caution on smaller machines)
-python asr_tester.py temp.wav --all --ground-truth "Your text"
+# With ground truth for metrics
+python asr_tester.py /path/to/audio.wav --models openai/whisper-tiny --ground-truth "Your ground truth text here"
+
+# Force CPU
+USE_GPU=false python asr_tester.py /path/to/audio.wav --models openai/whisper-small
+
+# Simple runner (interactive prompt)
+python run_tests.py
 ```
 
-### 3. Run the Web Interface
+### 3. Run the Web Interface (free-form models)
 
 ```bash
 streamlit run app.py
 ```
 
-### 4. Use the Simple Test Runner
+- Enter one or more model IDs (space/comma separated), e.g. `openai/whisper-small fixie-ai/ultravox-v0_2`.
+- Toggle GPU usage in the sidebar.
 
-```bash
-python run_tests.py
-```
+## Model Categories (reference)
 
-### 5. Test Ultravox.ai Specifically
+You can still use the built-in keys if you prefer:
 
-```bash
-python test_ultravox.py
-```
+- `whisper-tiny`, `whisper-base`, `whisper-small`, `whisper-medium`, `whisper-large`
+- `wav2vec2-base`, `wav2vec2-large`
+- `ultravox-v0_2`
 
-## Model Categories
-
-### Tiny Models (Fastest, Least Accurate)
-
-- `whisper-tiny`: ~39M parameters, very fast
-
-### Small Models (Good Balance)
-
-- `whisper-small`: ~244M parameters
-- `whisper-base`: ~74M parameters
-- `wav2vec2-base`: ~95M parameters
-
-### Medium Models
-
-- `whisper-medium`: ~769M parameters
-
-### Large Models (Most Accurate, Slower)
-
-- `whisper-large`: ~1550M parameters
-- `wav2vec2-large`: ~315M parameters
-
-### Ultravox.ai Models (Advanced Voice AI)
-
-- `ultravox-v0_2`: Advanced voice AI with real-time capabilities
+But any valid Hugging Face model ID is accepted (unknown types run with generic settings).
 
 ## Usage Examples
-
-### Testing Small Models (Recommended for POC)
 
 ```python
 from asr_tester import ASRTester
 
 tester = ASRTester()
+# Mix of known keys and raw IDs
+models = [
+    "whisper-small",
+    "facebook/wav2vec2-base-960h",
+    "fixie-ai/ultravox-v0_2",
+    "openai/whisper-base"
+]
+results = tester.test_models(models, "audio.wav", "ground truth text")
 
-# Test small models only
-small_models = ["whisper-tiny", "whisper-small", "whisper-base"]
-results = tester.test_models(small_models, "audio.wav", "ground truth text")
-
-# Print comparison
 tester.print_comparison(results)
-
-# Save results
-tester.save_results(results, "small_models_test")
-```
-
-### Testing by Size Category
-
-```python
-# Get all small models
-small_configs = tester.get_models_by_size(["tiny", "small"])
-
-# Test them
-for config in small_configs:
-    result = tester.test_single_model(config, "audio.wav", "ground truth")
-    print(f"{config.name}: WER = {result.wer:.4f}")
+tester.save_results(results, "custom_models_test")
 ```
 
 ## Configuration
@@ -112,39 +82,28 @@ for config in small_configs:
 ### Environment Variables
 
 - `USE_GPU=true/false`: Enable/disable GPU usage (default: true)
-- `INCLUDE_HEAVY_MODELS=true/false`: Include large models in default tests
-- `GROUND_TRUTH`: Set ground truth text for accuracy calculation
+- `GROUND_TRUTH`: Optional ground truth for simple scripts (deprecated)
 
-### Model Configuration
+### Notes on Model Types
 
-Models are configured in `asr_tester.py`. You can easily add new models by extending the `model_configs` dictionary:
-
-```python
-"custom-model": ModelConfig(
-    name="Custom Model",
-    model_id="your/model-id",
-    model_type="whisper",  # or "wav2vec2"
-    size_category="small",
-    return_timestamps=True,
-    language="en"  # optional
-)
-```
+- Whisper: timestamps supported when `return_timestamps=True`
+- Wav2Vec2: timestamps not requested by default
+- Ultravox: uses `trust_remote_code=True` and 16k audio via `librosa`
+- Other/unknown: runs with generic `pipeline("automatic-speech-recognition")`
 
 ## File Structure
 
 ```
 test-asr-poc/
-├── asr_tester.py          # Main testing framework
-├── app.py                 # Streamlit web interface
-├── run_tests.py           # Simple test runner
-├── models.py              # Original models script
-├── asr.py                 # Original ASR script
-├── config.json            # Configuration file
+├── asr_tester.py          # Main testing framework (free-form models)
+├── app.py                 # Streamlit web interface (free-form models + GPU toggle)
+├── run_tests.py           # Simple runner (interactive prompt for models)
+├── models.py              # Deprecated (kept for reference)
+├── asr.py                 # Deprecated (kept for reference)
+├── test_ultravox.py       # Deprecated (use asr_tester.py --models fixie-ai/ultravox-v0_2)
+├── config.json            # Reference presets (not required)
 ├── requirements.txt       # Python dependencies
-├── README.md              # This file
 └── results/               # Results directory (created automatically)
-    ├── asr_results_*.json
-    └── asr_results_*.csv
 ```
 
 ## Scaling Strategy
@@ -173,7 +132,7 @@ test-asr-poc/
 2. **Ground Truth**: Provide accurate ground truth for meaningful metrics
 3. **Model Selection**: Start with small models, scale up based on accuracy needs
 4. **Batch Testing**: Test multiple audio files to get better statistics
-5. **Language**: Specify language for better accuracy (e.g., `language="en"`)
+5. **Language**: Specify language (Whisper) for better accuracy if needed
 
 ## Troubleshooting
 
@@ -186,24 +145,17 @@ test-asr-poc/
 
 ### Performance Tips
 
-- Use `whisper-tiny` for fastest testing
+- Use `openai/whisper-tiny` for fastest testing
 - Process audio in chunks for very long files
 - Use GPU when available for faster processing
 - Save results frequently for long test runs
 
-## Next Steps
+## Deprecations
 
-1. **Test with your data**: Upload your audio files and test different models
-2. **Analyze results**: Compare WER, CER, and processing times
-3. **Scale up**: Move to larger machine for comprehensive testing
-4. **Optimize**: Choose best model for your specific use case
-5. **Deploy**: Integrate chosen model into your production system
+The following scripts previously hardcoded models and are now deprecated in favor of free-form workflows:
 
-## Support
+- `asr.py`
+- `models.py`
+- `test_ultravox.py`
 
-For issues or questions:
-
-1. Check the troubleshooting section above
-2. Review the error messages in the console
-3. Ensure all dependencies are installed correctly
-4. Verify audio file format and quality
+Use `asr_tester.py`, `run_tests.py`, or the Streamlit app instead.

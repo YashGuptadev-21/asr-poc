@@ -9,7 +9,7 @@ from asr_tester import ASRTester
 
 
 def main():
-    """Run ASR tests with different configurations"""
+    """Run ASR tests with user-provided models"""
     
     # Check if audio file exists
     audio_path = "temp.wav"
@@ -36,30 +36,33 @@ def main():
     print("ASR MODEL TESTING POC")
     print("="*60)
     
-    # Test 1: Quick test with tiny models
-    print("\n🚀 Test 1: Quick Test (Tiny Models)")
-    print("-" * 40)
-    tiny_models = ["whisper-tiny"]
-    results_tiny = tester.test_models(tiny_models, audio_path, ground_truth)
-    tester.print_comparison(results_tiny)
+    # Prompt for models
+    print("\nEnter one or more model IDs or known keys (space/comma separated). Examples:")
+    print("  openai/whisper-small facebook/wav2vec2-base-960h")
+    print("  fixie-ai/ultravox-v0_2")
+    user_input = input("Models: ").strip()
+    if "," in user_input:
+        model_list = [m.strip() for m in user_input.split(",") if m.strip()]
+    else:
+        model_list = [m.strip() for m in user_input.split() if m.strip()]
     
-    # Test 2: Small models test
-    print("\n🔍 Test 2: Small Models Test")
-    print("-" * 40)
-    small_models = ["whisper-tiny", "whisper-small", "whisper-base"]
-    results_small = tester.test_models(small_models, audio_path, ground_truth)
-    tester.print_comparison(results_small)
+    if not model_list:
+        print("❌ No models provided. Exiting.")
+        return
+    
+    # Run tests
+    results = tester.test_models(model_list, audio_path, ground_truth)
+    tester.print_comparison(results)
     
     # Save results
-    all_results = results_tiny + results_small
-    tester.save_results(all_results, "asr_poc_test")
+    tester.save_results(results, "asr_poc_test")
     
     print(f"\n✅ Testing completed!")
-    print(f"📊 Tested {len(all_results)} models")
+    print(f"📊 Tested {len(results)} models")
     print(f"💾 Results saved to 'results/' directory")
     
     # Show best performing model
-    successful_results = [r for r in all_results if not r.error_message and r.wer is not None]
+    successful_results = [r for r in results if not r.error_message and r.wer is not None]
     if successful_results:
         best_model = min(successful_results, key=lambda x: x.wer)
         print(f"\n🏆 Best performing model: {best_model.model_name}")
