@@ -1,0 +1,31 @@
+{
+  "default_models": {
+    "tiny": ["whisper-tiny"],
+    "small": ["whisper-tiny", "whisper-small", "whisper-base"],
+    "medium": ["whisper-small", "whisper-base", "whisper-medium", "ultravox-v0_2"],
+    "large": ["whisper-medium", "whisper-large", "ultravox-v0_2"]
+  },
+  "test_configs": {
+    "quick_test": {
+      "models": ["whisper-tiny", "whisper-small"],
+      "description": "Quick test with smallest models"
+    },
+    "balanced_test": {
+      "models": ["whisper-small", "whisper-base", "whisper-medium", "ultravox-v0_2"],
+      "description": "Balanced test with small to medium models including Ultravox"
+    },
+    "comprehensive_test": {
+      "models": ["whisper-tiny", "whisper-small", "whisper-base", "whisper-medium", "ultravox-v0_2"],
+      "description": "Comprehensive test with multiple model sizes including Ultravox"
+    },
+    "ultravox_test": {
+      "models": ["ultravox-v0_2"],
+      "description": "Test Ultravox.ai model specifically"
+    }
+  },
+  "audio_settings": {
+    "supported_formats": [".wav", ".mp3", ".flac", ".m4a"],
+    "max_duration_seconds": 300,
+    "sample_rate": 16000
+  }
+}

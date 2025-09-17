@@ -1,0 +1,12 @@
+[
+  {
+    "model_name": "Whisper Tiny",
+    "model_id": "openai/whisper-tiny",
+    "transcription": " The greatest pleasure I've had is trying to do something that everybody says could not be done.",
+    "processing_time": 7.0015130043029785,
+    "wer": null,
+    "cer": null,
+    "wil": null,
+    "error_message": null
+  }
+]

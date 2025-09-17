@@ -1,0 +1,2 @@
+model_name,model_id,transcription,processing_time,wer,cer,wil,error
+Whisper Tiny,openai/whisper-tiny, The greatest pleasure I've had is trying to do something that everybody says could not be done.,7.0015130043029785,,,,
